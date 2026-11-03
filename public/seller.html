@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seller Dashboard - AutoBid</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-blue-50 via-blue-200 to-blue-500 min-h-screen">
+
+  <div class="max-w-screen-xl mx-auto p-8">
+    <nav class="flex justify-end gap-4 text-sm mb-4">
+      <a href="/index.html" class="text-blue-800 hover:underline">Home</a>
+      <a href="/browse.html" class="text-blue-800 hover:underline">Browse Cars</a>
+      <a href="/logout" class="text-red-700 hover:underline">Logout</a>
+    </nav>
+    <header class="text-center mb-12">
+      <h1 class="text-4xl font-semibold text-blue-800">Welcome, <span id="seller-name">Seller</span>!</h1>
+      <p class="text-lg text-gray-600 mt-2">Manage your auction cars and track current bids in one place.</p>
+    </header>
+
+    <section class="bg-white rounded-xl shadow-lg p-8 mb-12">
+      <h2 class="text-3xl font-semibold text-blue-700 mb-2">My Listings</h2>
+      <p class="text-sm text-gray-600 mb-4">New listings start as <b>pending</b> and go live once an admin approves them.</p>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm border border-gray-200">
+          <thead class="bg-blue-100 text-gray-700">
+            <tr>
+              <th class="py-3 px-4 text-left">Car</th>
+              <th class="py-3 px-4 text-left">Starting price</th>
+              <th class="py-3 px-4 text-left">Highest bid</th>
+              <th class="py-3 px-4 text-left">Bids</th>
+              <th class="py-3 px-4 text-left">Auction ends</th>
+              <th class="py-3 px-4 text-left">Status</th>
+            </tr>
+          </thead>
+          <tbody id="my-listings"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-xl shadow-lg p-8 mb-12">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-3xl font-semibold text-blue-700">Notifications <span id="notif-badge" class="hidden ml-1 px-2 py-0.5 rounded-full bg-red-600 text-white text-xs align-middle">0</span></h2>
+        <button id="mark-read" class="text-sm text-blue-700 hover:underline">Mark all as read</button>
+      </div>
+      <ul id="notif-list" class="space-y-3"></ul>
+    </section>
+
+    <section class="bg-white rounded-xl shadow-lg p-8 mb-12 hover:shadow-xl transition-shadow duration-300">
+      <h2 class="text-3xl font-semibold text-blue-700 mb-6">Add a Car for Auction</h2>
+
+      <form id="add-car-form" class="space-y-6" novalidate>
+        <div id="form-error" role="alert" class="hidden bg-red-100 border border-red-300 text-red-800 px-4 py-3 rounded-lg"></div>
+        <h2 class="text-2xl font-semibold text-blue-700 mb-4">Showroom Information</h2>
+
+        <div class="grid md:grid-cols-2 gap-4 mb-6">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Showroom Name</label>
+            <input type="text" name="showroom_name" required class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Location</label>
+            <input type="text" name="location" required class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Car Brand</label>
+          <input type="text" name="brand" required class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Car Model</label>
+          <input type="text" name="model" required class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Car Year</label>
+          <input type="number" name="year" required min="1980" step="1" class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Starting Bid Price</label>
+          <input type="number" name="price" required min="1" step="1" class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+          <textarea name="description" required class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Upload Car Images <span class="text-gray-500 font-normal">(JPEG, PNG or WebP; up to 10 images, 5 MB each)</span></label>
+          <input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple required class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <h2 class="text-2xl font-semibold text-blue-700 mb-4">Additional Car Details</h2>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Variant</label>
+          <input type="text" name="variant" class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Fuel Type</label>
+          <input type="text" name="fuel_type" class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Transmission Type</label>
+          <input type="text" name="transmission" class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Odometer Reading (in km)</label>
+          <input type="number" name="km_driven" min="0" step="1" class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Registration Number</label>
+          <input type="text" name="reg_no" class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">RC Status</label>
+          <input type="text" name="rc_status" class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Insurance Expiry Date</label>
+          <input type="date" name="insurance" class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">PUC Expiry Date</label>
+          <input type="date" name="puc" class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Service History</label>
+          <input type="text" name="service_history" class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Accident History</label>
+          <input type="text" name="accident_history" class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Ownership</label>
+          <input type="text" name="ownership" class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Inspection Score (1-10)</label>
+          <input type="number" name="inspection" min="1" max="10" step="1" class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <button id="submit-btn" type="submit" class="w-full bg-blue-600 disabled:opacity-60 text-white font-semibold py-3 px-6 rounded-xl shadow-lg mt-4 hover:bg-blue-700 transition-all">Add Car</button>
+      </form>
+    </section>
+  </div>
+
+  <!-- Success Popup -->
+  <div id="success-popup" class="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 hidden">
+    <div class="bg-white p-6 rounded-2xl shadow-2xl text-center max-w-sm w-full">
+      <h2 class="text-2xl font-semibold text-green-600 mb-2">Successfully Added!</h2>
+      <p class="text-gray-700 mb-4">Your car was submitted and is waiting for admin approval.</p>
+      <button onclick="closePopup()" class="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition">OK</button>
+    </div>
+  </div>
+
+  <script>
+    const MAX_FILES = 10, MAX_BYTES = 5 * 1024 * 1024;
+    const form = document.getElementById("add-car-form");
+    const errorBox = document.getElementById("form-error");
+    const submitBtn = document.getElementById("submit-btn");
+
+    function el(tag, className, text) {
+      const n = document.createElement(tag);
+      if (className) n.className = className;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    }
+    function showError(msg) { errorBox.textContent = msg; errorBox.classList.remove("hidden"); errorBox.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    function clearError() { errorBox.classList.add("hidden"); errorBox.textContent = ""; }
+    function closePopup() { document.getElementById("success-popup").classList.add("hidden"); }
+
+    // 401 = session expired, 403 = wrong role: either way, send them to log in.
+    function handleAuthFailure(res) {
+      if (res.status === 401 || res.status === 403) { window.location.href = "/login.html"; return true; }
+      return false;
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearError();
+
+      const files = form.elements["images"].files;
+      if (files.length === 0) return showError("Please choose at least one image.");
+      if (files.length > MAX_FILES) return showError(`Please choose at most ${MAX_FILES} images.`);
+      for (const f of files) {
+        if (!["image/jpeg", "image/png", "image/webp"].includes(f.type)) return showError(`"${f.name}" is not a JPEG, PNG or WebP image.`);
+        if (f.size > MAX_BYTES) return showError(`"${f.name}" is larger than 5 MB.`);
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Uploading\u2026";
+      try {
+        const res = await fetch("/add-car", { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
+        if (handleAuthFailure(res)) return;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return showError(data.error || `Could not add the car (HTTP ${res.status}).`);
+        form.reset();
+        document.getElementById("success-popup").classList.remove("hidden");
+        loadListings();
+      } catch (err) {
+        console.error(err);
+        showError("Network problem \u2014 the car was not submitted. Please try again.");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Add Car";
+      }
+    });
+
+    const STATUS_STYLE = { pending: "bg-yellow-100 text-yellow-800", approved: "bg-green-100 text-green-800", rejected: "bg-red-100 text-red-800", closed: "bg-gray-200 text-gray-800" };
+    const inr = (n) => "\u20B9" + Number(n).toLocaleString("en-IN");
+
+    async function loadListings() {
+      const body = document.getElementById("my-listings");
+      try {
+        const res = await fetch("/seller/cars");
+        if (handleAuthFailure(res)) return;
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const cars = await res.json();
+        body.innerHTML = "";
+        if (!cars.length) {
+          const tr = el("tr"); const td = el("td", "py-4 px-4 text-gray-600", "You haven't listed any cars yet."); td.colSpan = 6; tr.appendChild(td); body.appendChild(tr);
+          return;
+        }
+        for (const c of cars) {
+          const tr = el("tr", "border-t");
+          const link = el("a", "text-blue-700 hover:underline", `${c.brand} ${c.model} (${c.year})`);
+          if (c.status === "approved" || c.status === "closed") link.href = "car-details.html?id=" + encodeURIComponent(c.id);
+          const carCell = el("td", "py-3 px-4"); carCell.appendChild(link);
+          const status = el("span", "px-2 py-1 rounded-full text-xs font-semibold " + (STATUS_STYLE[c.status] || ""), c.status);
+          const statusCell = el("td", "py-3 px-4"); statusCell.appendChild(status);
+          if (c.status === "closed") statusCell.appendChild(el("div", "text-xs text-gray-600 mt-1", c.winner ? "Won by " + c.winner : "No bids \u2014 unsold"));
+          tr.append(carCell, el("td", "py-3 px-4", inr(c.price)), el("td", "py-3 px-4", c.highest_bid != null ? inr(c.highest_bid) : "\u2014"),
+                    el("td", "py-3 px-4", String(c.bid_count)), el("td", "py-3 px-4", new Date(c.auction_end).toLocaleString()), statusCell);
+          body.appendChild(tr);
+        }
+      } catch (err) {
+        console.error(err);
+        body.innerHTML = "";
+        const tr = el("tr"); const td = el("td", "py-4 px-4 text-red-700", "Could not load your listings. Please refresh."); td.colSpan = 6; tr.appendChild(td); body.appendChild(tr);
+      }
+    }
+
+    fetch("/session-info").then((r) => r.json()).then((u) => { if (u && u.username) document.getElementById("seller-name").textContent = u.username; }).catch(() => {});
+    async function loadNotifications() {
+      const list = document.getElementById("notif-list"), badge = document.getElementById("notif-badge");
+      try {
+        const res = await fetch("/notifications");
+        if (handleAuthFailure(res)) return;
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        badge.textContent = data.unread; badge.classList.toggle("hidden", data.unread === 0);
+        list.innerHTML = "";
+        if (!data.items.length) { list.appendChild(el("li", "text-gray-600", "No notifications yet. You'll be told here when one of your cars sells.")); return; }
+        for (const n of data.items) {
+          const li = el("li", "border rounded-lg p-4 " + (n.read_at ? "bg-gray-50 text-gray-600" : "bg-blue-50 border-blue-200 text-gray-800"));
+          li.appendChild(el("p", "font-medium", n.message));
+          li.appendChild(el("p", "text-xs text-gray-500 mt-1", new Date(n.created_at).toLocaleString()));
+          list.appendChild(li);
+        }
+      } catch (err) { console.error(err); list.textContent = "Could not load notifications."; }
+    }
+    document.getElementById("mark-read").addEventListener("click", async () => {
+      await fetch("/notifications/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      loadNotifications();
+    });
+
+    loadListings();
+    loadNotifications();
+    setInterval(() => { loadListings(); loadNotifications(); }, 30000); // pick up sales/notifications without a reload
+  </script>
+</body>
+</html>

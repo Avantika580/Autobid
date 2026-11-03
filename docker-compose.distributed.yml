@@ -1,0 +1,100 @@
+# Distributed stack: nginx -> N app replicas -> MySQL + RabbitMQ, with background workers.
+#
+#   docker compose -f docker-compose.distributed.yml up --build -d
+#   docker compose -f docker-compose.distributed.yml up --build -d --scale app=5   # more servers
+#
+# Open http://localhost:3017  (nginx). The single-server stack in docker-compose.yml still works.
+# After scaling the app, restart nginx so it re-resolves the replicas:
+#   docker compose -f docker-compose.distributed.yml restart nginx
+x-app-env: &app-env
+  NODE_ENV: production
+  PORT: 3017
+  DB_HOST: db
+  DB_NAME: ${DB_NAME:-autobid}
+  DB_USER: ${DB_USER}
+  DB_PASSWORD: ${DB_PASSWORD}
+  SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  TRUST_PROXY: "true"                       # exactly one proxy (nginx) in front of the app
+  LOGIN_RATE_LIMIT_MAX: ${LOGIN_RATE_LIMIT_MAX:-20}
+  RABBITMQ_URL: amqp://autobid:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}@rabbitmq:5672   # enables distributed mode
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${DB_NAME:-autobid}
+      MYSQL_USER: ${DB_USER:?set DB_USER in .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: autobid
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+    ports:
+      - "127.0.0.1:15672:15672"             # management UI, this machine only (login: autobid / your password)
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  app:                                       # stateless: sessions, counters and locks live in MySQL
+    build: .
+    image: autobid-app
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    environment: *app-env
+    volumes:
+      - uploads:/app/public/uploads          # shared by all replicas (single host; use object storage across hosts)
+    deploy:
+      replicas: ${APP_REPLICAS:-3}
+
+  worker:                                    # outbox publisher + notification consumer (safe to run several)
+    build: .
+    image: autobid-app
+    restart: unless-stopped
+    command: ["sh", "-c", "node scripts/migrate.js && exec node worker.js"]
+    depends_on:
+      db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    environment: *app-env
+    healthcheck:
+      disable: true                          # the worker has no HTTP port
+    deploy:
+      replicas: ${WORKER_REPLICAS:-2}
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      app: { condition: service_healthy }
+    ports:
+      - "3017:80"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/nginx.conf:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  dbdata:
+  rabbitdata:
+  uploads:

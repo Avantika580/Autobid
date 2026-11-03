@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Buyer Dashboard - AutoBid</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-blue-50 via-blue-200 to-blue-500 min-h-screen">
+
+  <div class="max-w-screen-xl mx-auto p-8">
+
+    <nav class="flex justify-end gap-4 text-sm mb-4">
+      <a href="/index.html" class="text-blue-800 hover:underline">Home</a>
+      <a href="/browse.html" class="text-blue-800 hover:underline">Browse Cars</a>
+      <a href="/logout" class="text-red-700 hover:underline">Logout</a>
+    </nav>
+
+    <header class="text-center mb-10">
+      <h1 class="text-4xl font-semibold text-blue-800">Welcome, <span id="buyer-name">Buyer</span>!</h1>
+      <p class="text-lg text-gray-600 mt-2">Browse, bid, and win your next car effortlessly.</p>
+    </header>
+
+    <!-- Tabs -->
+    <nav id="tabs" class="flex flex-wrap justify-center gap-4 mb-10">
+      <button data-tab="browse" class="tab-btn px-6 py-2 rounded-full shadow font-medium transition">Browse</button>
+      <button data-tab="place" class="tab-btn px-6 py-2 rounded-full shadow font-medium transition">Place a Bid</button>
+      <button data-tab="bids" class="tab-btn px-6 py-2 rounded-full shadow font-medium transition">Bids History</button>
+      <button data-tab="won" class="tab-btn px-6 py-2 rounded-full shadow font-medium transition">Won Auctions</button>
+      <button data-tab="alerts" class="tab-btn px-6 py-2 rounded-full shadow font-medium transition">Notifications <span id="notif-badge" class="hidden ml-1 px-2 py-0.5 rounded-full bg-red-600 text-white text-xs align-middle">0</span></button>
+    </nav>
+
+    <!-- Browse -->
+    <section id="tab-browse" class="tab-panel bg-white rounded-xl shadow-lg p-8 mb-12">
+      <h2 class="text-3xl font-semibold text-blue-700 mb-6">Available Auctions</h2>
+      <div id="buyer-auctions" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+    </section>
+
+    <!-- Place a bid -->
+    <section id="tab-place" class="tab-panel hidden bg-white rounded-xl shadow-lg p-8 mb-12">
+      <h2 class="text-3xl font-semibold text-blue-700 mb-6">Place a Bid</h2>
+      <form id="bid-form" class="space-y-6 max-w-xl" novalidate>
+        <div id="bid-message" role="status" class="hidden px-4 py-3 rounded-lg"></div>
+        <div>
+          <label for="bid-car" class="block text-sm font-medium text-gray-700 mb-1">Car</label>
+          <select id="bid-car" required class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500"></select>
+          <p id="bid-hint" class="text-sm text-gray-600 mt-1"></p>
+        </div>
+        <div>
+          <label for="bid-amount" class="block text-sm font-medium text-gray-700 mb-1">Your bid (&#8377;)</label>
+          <input id="bid-amount" type="number" min="1" step="1" required class="w-full px-4 py-3 border border-gray-300 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <button id="bid-submit" type="submit" class="w-full bg-green-600 text-white font-semibold py-3 rounded-xl hover:bg-green-700 transition disabled:opacity-60">Submit Bid</button>
+      </form>
+    </section>
+
+    <!-- History -->
+    <section id="tab-bids" class="tab-panel hidden bg-white rounded-xl shadow-lg p-8 mb-12">
+      <h2 class="text-3xl font-semibold text-blue-700 mb-6">My Bids History</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full border border-gray-200 rounded-lg">
+          <thead class="bg-blue-100 text-gray-700">
+            <tr>
+              <th class="py-3 px-4 text-left">Car</th>
+              <th class="py-3 px-4 text-left">My highest bid</th>
+              <th class="py-3 px-4 text-left">Current highest</th>
+              <th class="py-3 px-4 text-left">Last bid</th>
+              <th class="py-3 px-4 text-left">Status</th>
+            </tr>
+          </thead>
+          <tbody id="history-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Won -->
+    <section id="tab-won" class="tab-panel hidden bg-white rounded-xl shadow-lg p-8 mb-12">
+      <h2 class="text-3xl font-semibold text-blue-700 mb-6">Auctions You've Won</h2>
+      <ul id="won-list" class="space-y-4"></ul>
+    </section>
+
+    <!-- Notifications -->
+    <section id="tab-alerts" class="tab-panel hidden bg-white rounded-xl shadow-lg p-8 mb-12">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-3xl font-semibold text-blue-700">Notifications</h2>
+        <button id="mark-read" class="text-sm text-blue-700 hover:underline">Mark all as read</button>
+      </div>
+      <ul id="notif-list" class="space-y-3"></ul>
+    </section>
+  </div>
+
+  <!-- Socket.IO must load BEFORE the page script that calls io(). -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const inr = (n) => "\u20B9" + Number(n).toLocaleString("en-IN");
+    const MIN_INCREMENT = 10000; // must match the server rule in lib/bidding.js
+    const PLACEHOLDER = "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='400' height='240'><rect width='100%' height='100%' fill='#e5e7eb'/><text x='50%' y='50%' text-anchor='middle' fill='#6b7280' font-family='sans-serif' font-size='18'>No image</text></svg>");
+    const RESULT = {
+      winning: ["Winning", "text-green-700"], outbid: ["Outbid", "text-red-600"],
+      won: ["Won", "text-green-700"], lost: ["Lost", "text-gray-600"],
+    };
+
+    // Dynamic text goes in with textContent only (no HTML injection).
+    function el(tag, className, text) {
+      const n = document.createElement(tag);
+      if (className) n.className = className;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    }
+    function emptyRow(body, cols, text, cls = "text-gray-600") {
+      body.innerHTML = "";
+      const tr = el("tr"); const td = el("td", "py-4 px-4 " + cls, text); td.colSpan = cols; tr.appendChild(td); body.appendChild(tr);
+    }
+    async function getJson(url) {
+      const res = await fetch(url);
+      if (res.status === 401 || res.status === 403) { window.location.href = "/login.html"; throw new Error("not authorised"); }
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }
+
+    // ---- tabs --------------------------------------------------------------
+    function showTab(name) {
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("hidden", p.id !== "tab-" + name));
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        const on = b.dataset.tab === name;
+        b.className = "tab-btn px-6 py-2 rounded-full shadow font-medium transition " + (on ? "bg-blue-600 text-white" : "bg-white text-blue-600 hover:bg-blue-100");
+      });
+      history.replaceState(null, "", "#" + name);
+    }
+    document.getElementById("tabs").addEventListener("click", (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
+
+    // ---- live auctions (browse tab + bid form options) ----------------------
+    let cars = [];
+    const socket = io();
+    const joined = new Set();
+    const join = (id) => { if (!joined.has(id)) { joined.add(id); socket.emit("joinRoom", id); } };
+    socket.on("connect", () => joined.forEach((id) => socket.emit("joinRoom", id))); // re-join after a reconnect
+
+    const nextMin = (car) => (car.highest_bid != null ? Number(car.highest_bid) : Number(car.price)) + MIN_INCREMENT;
+
+    function renderBrowse() {
+      const box = document.getElementById("buyer-auctions");
+      box.innerHTML = "";
+      if (!cars.length) { box.appendChild(el("p", "text-gray-600 col-span-full", "No live auctions right now.")); return; }
+      for (const car of cars) {
+        const card = el("div", "border border-gray-200 rounded-xl p-5 shadow hover:shadow-md transition flex flex-col");
+        const img = el("img", "h-40 w-full object-cover rounded mb-3");
+        img.src = (car.images || "").split(",")[0].trim() || PLACEHOLDER;
+        img.alt = `${car.brand} ${car.model}`;
+        img.onerror = () => { img.onerror = null; img.src = PLACEHOLDER; };
+        const price = car.highest_bid != null ? "Current bid: " + inr(car.highest_bid) : "Starting bid: " + inr(car.price);
+        const link = el("a", "w-full bg-blue-600 text-white py-2 text-center rounded-lg hover:bg-blue-700 transition mt-auto", "View Details");
+        link.href = "car-details.html?id=" + encodeURIComponent(car.id);
+        card.append(img, el("h3", "text-xl font-semibold text-gray-800 mb-1", `${car.brand} ${car.model} (${car.year})`),
+                    el("p", "text-sm text-gray-600 mb-2", `${car.showroom_name} \u2022 ends ${new Date(car.auction_end).toLocaleString()}`),
+                    el("p", "text-blue-600 font-semibold mb-4", price), link);
+        box.appendChild(card);
+      }
+    }
+
+    function renderBidOptions() {
+      const sel = document.getElementById("bid-car");
+      const keep = sel.value;
+      sel.innerHTML = "";
+      if (!cars.length) { const o = el("option", "", "No live auctions"); o.value = ""; sel.appendChild(o); }
+      for (const car of cars) {
+        const o = el("option", "", `${car.brand} ${car.model} (${car.year}) \u2014 minimum ${inr(nextMin(car))}`);
+        o.value = car.id;
+        sel.appendChild(o);
+      }
+      if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
+      updateHint();
+    }
+
+    function updateHint() {
+      const car = cars.find((c) => String(c.id) === document.getElementById("bid-car").value);
+      const amount = document.getElementById("bid-amount");
+      document.getElementById("bid-hint").textContent = car ? `Minimum next bid: ${inr(nextMin(car))}` : "";
+      if (car && (!amount.value || Number(amount.value) < nextMin(car))) amount.value = nextMin(car);
+    }
+    document.getElementById("bid-car").addEventListener("change", () => { document.getElementById("bid-amount").value = ""; updateHint(); });
+
+    async function loadCars() {
+      try {
+        cars = await getJson("/cars");
+        cars.forEach((c) => join(c.id));
+        renderBrowse();
+        renderBidOptions();
+      } catch (err) {
+        if (err.message !== "not authorised") document.getElementById("buyer-auctions").textContent = "Could not load auctions. Please refresh.";
+      }
+    }
+
+    // ---- bid form ----------------------------------------------------------
+    function bidMessage(text, ok) {
+      const box = document.getElementById("bid-message");
+      box.textContent = text;
+      box.className = "px-4 py-3 rounded-lg " + (ok ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800");
+    }
+    document.getElementById("bid-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const carId = Number(document.getElementById("bid-car").value);
+      const amount = Number(document.getElementById("bid-amount").value);
+      if (!carId) return bidMessage("Choose a car first.", false);
+      if (!Number.isInteger(amount) || amount <= 0) return bidMessage("Enter a whole-number bid amount.", false);
+
+      const btn = document.getElementById("bid-submit");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/bid", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ carId, amount }) });
+        if (res.status === 401) { window.location.href = "/login.html"; return; } // session expired
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { bidMessage(data.error || `Bid rejected (HTTP ${res.status}).`, false); }
+        else { bidMessage(`Bid of ${inr(amount)} placed!`, true); document.getElementById("bid-amount").value = ""; }
+        await Promise.all([loadCars(), loadHistory()]); // reflect what the server actually committed
+      } catch (err) {
+        bidMessage("Network problem \u2014 your bid may not have been placed. Check Bids History.", false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // ---- history + wins ----------------------------------------------------
+    async function loadHistory() {
+      const body = document.getElementById("history-rows");
+      try {
+        const rows = await getJson("/buyer/history");
+        if (!rows.length) return emptyRow(body, 5, "You haven't placed any bids yet.");
+        body.innerHTML = "";
+        for (const r of rows) {
+          join(r.car_id);
+          const tr = el("tr", "border-t");
+          const carCell = el("td", "py-3 px-4"); const a = el("a", "text-blue-700 hover:underline", `${r.brand} ${r.model} (${r.year})`);
+          a.href = "car-details.html?id=" + encodeURIComponent(r.car_id); carCell.appendChild(a);
+          const [label, cls] = RESULT[r.result] || [r.result, ""];
+          tr.append(carCell, el("td", "py-3 px-4", inr(r.my_highest)), el("td", "py-3 px-4", inr(r.current_highest)),
+                    el("td", "py-3 px-4", new Date(r.last_bid_time).toLocaleString()), el("td", "py-3 px-4 font-medium " + cls, label));
+          body.appendChild(tr);
+        }
+      } catch (err) {
+        if (err.message !== "not authorised") emptyRow(body, 5, "Could not load your bids. Please refresh.", "text-red-700");
+      }
+    }
+
+    async function loadWins() {
+      const list = document.getElementById("won-list");
+      try {
+        const wins = await getJson("/buyer/wins");
+        list.innerHTML = "";
+        if (!wins.length) { list.appendChild(el("li", "text-gray-600", "No won auctions yet.")); return; }
+        for (const w of wins) {
+          const li = el("li", "border p-4 rounded-lg flex justify-between items-center");
+          const left = el("div");
+          left.append(el("h3", "text-lg font-semibold text-gray-800", `${w.brand} ${w.model} (${w.year})`),
+                      el("p", "text-sm text-gray-600", "Winning bid: " + inr(w.final_price)));
+          li.append(left, el("span", "text-green-600 font-semibold", "\u2705 Won"));
+          list.appendChild(li);
+        }
+      } catch (err) {
+        if (err.message !== "not authorised") list.textContent = "Could not load won auctions. Please refresh.";
+      }
+    }
+
+    // ---- notifications (created by the background worker from RabbitMQ events) ----
+    async function loadNotifications() {
+      const list = document.getElementById("notif-list"), badge = document.getElementById("notif-badge");
+      try {
+        const data = await getJson("/notifications");
+        badge.textContent = data.unread; badge.classList.toggle("hidden", data.unread === 0);
+        list.innerHTML = "";
+        if (!data.items.length) { list.appendChild(el("li", "text-gray-600", "No notifications yet. You'll be told here when you're outbid or win an auction.")); return; }
+        for (const n of data.items) {
+          const li = el("li", "border rounded-lg p-4 " + (n.read_at ? "bg-gray-50 text-gray-600" : "bg-blue-50 border-blue-200 text-gray-800"));
+          li.appendChild(el("p", "font-medium", n.message));
+          li.appendChild(el("p", "text-xs text-gray-500 mt-1", new Date(n.created_at).toLocaleString()));
+          list.appendChild(li);
+        }
+      } catch (err) {
+        if (err.message !== "not authorised") list.textContent = "Could not load notifications.";
+      }
+    }
+    document.getElementById("mark-read").addEventListener("click", async () => {
+      await fetch("/notifications/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      loadNotifications();
+    });
+
+    // ---- real-time: the server is the source of truth, events just trigger a re-fetch ----
+    let refreshTimer = null;
+    const scheduleRefresh = () => { clearTimeout(refreshTimer); refreshTimer = setTimeout(() => { loadCars(); loadHistory(); loadWins(); loadNotifications(); }, 300); };
+    socket.on("bidUpdate", scheduleRefresh);      // someone (maybe me) bid -> statuses may have changed (outbid)
+    socket.on("auctionClosed", scheduleRefresh);  // an auction ended -> won/lost
+    setInterval(scheduleRefresh, 60000);          // safety net if a socket event is missed
+
+    fetch("/session-info").then((r) => r.json()).then((u) => { if (u && u.username) document.getElementById("buyer-name").textContent = u.username; }).catch(() => {});
+    showTab(["browse", "place", "bids", "won", "alerts"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "browse");
+    loadCars(); loadHistory(); loadWins(); loadNotifications();
+  </script>
+</body>
+</html>

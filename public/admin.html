@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AutoBid Admin Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>body { font-family: 'Roboto', sans-serif; }</style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+  <header class="bg-blue-600 py-5 px-8 shadow-md">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+      <h1 class="text-3xl font-bold text-white">AutoBid Admin Dashboard</h1>
+      <div class="flex items-center gap-4">
+        <span class="text-blue-100 text-sm" id="admin-name"></span>
+        <a href="/browse.html" class="text-white text-sm hover:underline">Browse</a>
+        <a href="/logout" class="bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-md">Logout</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4">
+    <div id="page-error" role="alert" class="hidden mt-6 bg-red-100 border border-red-300 text-red-800 px-4 py-3 rounded-lg"></div>
+
+    <!-- Stats (all from GET /admin/stats) -->
+    <section class="py-10 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+      <div class="bg-white p-6 rounded-lg shadow-lg">
+        <p class="text-sm font-medium text-gray-500">Awaiting approval</p>
+        <h2 id="stat-pending" class="text-3xl font-semibold text-pink-600">&ndash;</h2>
+      </div>
+      <div class="bg-white p-6 rounded-lg shadow-lg">
+        <p class="text-sm font-medium text-gray-500">Live auctions</p>
+        <h2 id="stat-live" class="text-3xl font-semibold text-green-600">&ndash;</h2>
+      </div>
+      <div class="bg-white p-6 rounded-lg shadow-lg">
+        <p class="text-sm font-medium text-gray-500">Total bids</p>
+        <h2 id="stat-bids" class="text-3xl font-semibold text-yellow-500">&ndash;</h2>
+      </div>
+      <div class="bg-white p-6 rounded-lg shadow-lg">
+        <p class="text-sm font-medium text-gray-500">Value of sold cars</p>
+        <h2 id="stat-sold" class="text-3xl font-semibold text-blue-600">&ndash;</h2>
+        <p id="stat-users" class="text-xs text-gray-500 mt-1"></p>
+      </div>
+    </section>
+
+    <!-- Charts -->
+    <section class="pb-10 grid grid-cols-1 md:grid-cols-2 gap-8">
+      <div class="bg-white p-6 rounded-lg shadow-lg">
+        <h3 class="text-xl font-semibold text-blue-600 mb-4">Bids per day (last 14 days)</h3>
+        <canvas id="bidTrendsChart"></canvas>
+      </div>
+      <div class="bg-white p-6 rounded-lg shadow-lg">
+        <h3 class="text-xl font-semibold text-blue-600 mb-4">Listings by status</h3>
+        <canvas id="statusChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Pending approvals -->
+    <section class="pb-10">
+      <h3 class="text-xl font-semibold text-blue-600 mb-4">Pending approvals</h3>
+      <div id="pending-list" class="space-y-4"></div>
+    </section>
+
+    <!-- All other auctions -->
+    <section class="pb-16">
+      <h3 class="text-xl font-semibold text-blue-600 mb-4">All auctions</h3>
+      <div class="bg-white rounded-lg shadow-lg overflow-x-auto">
+        <table class="min-w-full text-sm text-gray-700">
+          <thead class="bg-blue-50 text-blue-600">
+            <tr>
+              <th class="px-6 py-4 text-left">Car</th>
+              <th class="px-6 py-4 text-left">Showroom</th>
+              <th class="px-6 py-4 text-left">Seller</th>
+              <th class="px-6 py-4 text-left">Start price</th>
+              <th class="px-6 py-4 text-left">Highest / final bid</th>
+              <th class="px-6 py-4 text-left">Ends</th>
+              <th class="px-6 py-4 text-left">Status</th>
+            </tr>
+          </thead>
+          <tbody id="auction-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Every number and row on this page comes from the admin API; the server
+    // enforces the admin role on each call, so nothing here is trusted for security.
+    const inr = (n) => "\u20B9" + Number(n).toLocaleString("en-IN");
+    const STATUS_STYLE = { pending: "bg-yellow-100 text-yellow-800", approved: "bg-green-100 text-green-800", rejected: "bg-red-100 text-red-800", closed: "bg-gray-200 text-gray-800" };
+    const EXTRA_LABELS = { variant: "Variant", fuel_type: "Fuel", transmission: "Transmission", km_driven: "KM driven", reg_no: "Reg. no.", rc_status: "RC", insurance: "Insurance", puc: "PUC", service_history: "Service", accident_history: "Accidents", ownership: "Owner", inspection: "Inspection" };
+    const PLACEHOLDER = "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='160' height='110'><rect width='100%' height='100%' fill='#e5e7eb'/></svg>");
+
+    // Seller-supplied text is only ever inserted with textContent (never as HTML).
+    function el(tag, className, text) {
+      const n = document.createElement(tag);
+      if (className) n.className = className;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    }
+
+    function showError(msg) {
+      const box = document.getElementById("page-error");
+      box.textContent = msg;
+      box.classList.remove("hidden");
+    }
+
+    async function api(url, options) {
+      const res = await fetch(url, options);
+      if (res.status === 401 || res.status === 403) { window.location.href = "/login.html"; throw new Error("not authorised"); }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Request failed (HTTP ${res.status})`);
+      return data;
+    }
+
+    // ---- stats + charts ----------------------------------------------------
+    let bidChart, statusChart;
+    async function loadStats() {
+      const s = await api("/admin/stats");
+      document.getElementById("stat-pending").textContent = s.cars.pending;
+      document.getElementById("stat-live").textContent = s.cars.approved;
+      document.getElementById("stat-bids").textContent = s.totalBids;
+      document.getElementById("stat-sold").textContent = inr(s.soldValue);
+      document.getElementById("stat-users").textContent = `${s.users.buyer} buyers \u00B7 ${s.users.seller} sellers \u00B7 ${s.soldCount} sold`;
+
+      if (typeof Chart === "undefined") return; // chart library blocked/offline: the numbers above still work
+      if (bidChart) bidChart.destroy();
+      bidChart = new Chart(document.getElementById("bidTrendsChart"), {
+        type: "line",
+        data: { labels: s.bidsPerDay.map((d) => d.day), datasets: [{ label: "Bids", data: s.bidsPerDay.map((d) => d.bids), borderColor: "#2563eb", backgroundColor: "rgba(37,99,235,.15)", fill: true, tension: 0.3 }] },
+        options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }, plugins: { legend: { display: false } } },
+      });
+
+      if (statusChart) statusChart.destroy();
+      statusChart = new Chart(document.getElementById("statusChart"), {
+        type: "doughnut",
+        data: { labels: ["Pending", "Live", "Rejected", "Closed"], datasets: [{ data: [s.cars.pending, s.cars.approved, s.cars.rejected, s.cars.closed], backgroundColor: ["#facc15", "#22c55e", "#ef4444", "#9ca3af"] }] },
+      });
+    }
+
+    // ---- pending approvals -------------------------------------------------
+    function pendingCard(car) {
+      const card = el("div", "bg-white rounded-lg shadow-lg p-5 flex flex-col md:flex-row gap-5");
+
+      const imgs = el("div", "flex gap-2 md:w-1/3 overflow-x-auto");
+      const urls = (car.images || "").split(",").map((u) => u.trim()).filter(Boolean);
+      (urls.length ? urls : [PLACEHOLDER]).slice(0, 3).forEach((u) => {
+        const img = el("img", "h-28 w-40 object-cover rounded");
+        img.src = u; img.alt = `${car.brand} ${car.model}`;
+        img.onerror = () => { img.onerror = null; img.src = PLACEHOLDER; };
+        imgs.appendChild(img);
+      });
+
+      const info = el("div", "flex-1 text-sm");
+      info.appendChild(el("h4", "text-lg font-semibold", `${car.brand} ${car.model} (${car.year})`));
+      info.appendChild(el("p", "text-gray-600", `${car.showroom_name} \u2022 ${car.location} \u2022 seller: ${car.seller}`));
+      info.appendChild(el("p", "font-medium mt-1", `Starting price: ${inr(car.price)}`));
+      info.appendChild(el("p", "text-gray-700 mt-2", car.description || ""));
+      const extras = Object.entries(car.extra_details || {}).map(([k, v]) => `${EXTRA_LABELS[k] || k}: ${v}`).join(" \u2022 ");
+      if (extras) info.appendChild(el("p", "text-xs text-gray-500 mt-2", extras));
+
+      const actions = el("div", "flex md:flex-col gap-2 md:w-32");
+      const approve = el("button", "bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md disabled:opacity-50", "Approve");
+      const reject = el("button", "bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md disabled:opacity-50", "Reject");
+      const act = async (path, btn) => {
+        if (path === "reject-car" && !confirm(`Reject ${car.brand} ${car.model}?`)) return;
+        approve.disabled = reject.disabled = true;
+        btn.textContent = "Working\u2026";
+        try {
+          await api(`/admin/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ carId: car.id }) });
+        } catch (err) {
+          if (err.message !== "not authorised") alert(err.message); // e.g. someone else already moderated it
+        }
+        await refresh();
+      };
+      approve.onclick = () => act("approve-car", approve);
+      reject.onclick = () => act("reject-car", reject);
+      actions.append(approve, reject);
+
+      card.append(imgs, info, actions);
+      return card;
+    }
+
+    async function loadPending() {
+      const list = document.getElementById("pending-list");
+      const cars = await api("/admin/cars?status=pending");
+      list.innerHTML = "";
+      if (!cars.length) { list.appendChild(el("p", "bg-white rounded-lg shadow p-5 text-gray-600", "Nothing is waiting for approval.")); return; }
+      cars.forEach((c) => list.appendChild(pendingCard(c)));
+    }
+
+    // ---- all auctions ------------------------------------------------------
+    async function loadAuctions() {
+      const body = document.getElementById("auction-rows");
+      const cars = (await api("/admin/cars?status=all")).filter((c) => c.status !== "pending");
+      body.innerHTML = "";
+      if (!cars.length) {
+        const tr = el("tr"); const td = el("td", "px-6 py-4 text-gray-600", "No auctions yet."); td.colSpan = 7; tr.appendChild(td); body.appendChild(tr);
+        return;
+      }
+      for (const c of cars) {
+        const tr = el("tr", "border-t hover:bg-blue-50");
+        const name = el("td", "px-6 py-4");
+        const a = el("a", "text-blue-700 hover:underline", `${c.brand} ${c.model} (${c.year})`);
+        if (c.status === "approved" || c.status === "closed") a.href = "car-details.html?id=" + encodeURIComponent(c.id);
+        name.appendChild(a);
+        const status = el("td", "px-6 py-4");
+        status.appendChild(el("span", "px-2 py-1 rounded-full text-xs font-semibold " + (STATUS_STYLE[c.status] || ""), c.status));
+        if (c.status === "closed") status.appendChild(el("div", "text-xs text-gray-600 mt-1", c.winner ? "Won by " + c.winner : "Unsold"));
+        // Live auctions: the highest bid so far (can still rise). Closed: the winning/final price.
+        const bidCell = el("td", "px-6 py-4", c.highest_bid != null ? inr(c.highest_bid) : "\u2014");
+        if (c.highest_bid != null) bidCell.appendChild(el("div", "text-xs text-gray-500", c.status === "closed" ? "final" : "so far"));
+        tr.append(name, el("td", "px-6 py-4", c.showroom_name), el("td", "px-6 py-4", c.seller), el("td", "px-6 py-4", inr(c.price)),
+                  bidCell,
+                  el("td", "px-6 py-4", new Date(c.auction_end).toLocaleString()), status);
+        body.appendChild(tr);
+      }
+    }
+
+    async function refresh() {
+      try {
+        await Promise.all([loadStats(), loadPending(), loadAuctions()]);
+        document.getElementById("page-error").classList.add("hidden");
+      } catch (err) {
+        if (err.message !== "not authorised") showError("Could not load dashboard data: " + err.message);
+      }
+    }
+
+    fetch("/session-info").then((r) => r.json()).then((u) => { if (u && u.username) document.getElementById("admin-name").textContent = u.username; }).catch(() => {});
+    refresh();
+    setInterval(refresh, 30000); // pick up new listings without a manual reload
+  </script>
+</body>
+</html>

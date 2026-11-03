@@ -1,0 +1,33 @@
+{
+  "name": "autobid",
+  "version": "1.1.0",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "migrate": "node scripts/migrate.js",
+    "test": "node --test \"test/unit/*.test.js\" \"test/api/*.test.js\"",
+    "test:integration": "node --test --test-concurrency=1 \"test/integration/*.test.js\"",
+    "create-admin": "node scripts/create-admin.js",
+    "benchmark": "node scripts/explain-benchmark.js",
+    "seed:demo": "node scripts/seed-demo.js"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "amqplib": "^2.2.0",
+    "bcryptjs": "^3.0.2",
+    "dotenv": "^16.4.5",
+    "express": "^5.1.0",
+    "express-rate-limit": "^7.5.0",
+    "express-session": "^1.18.1",
+    "helmet": "^8.0.0",
+    "multer": "^2.0.2",
+    "mysql2": "^3.14.0",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  }
+}

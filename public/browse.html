@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Browse Car Auctions</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-blue-100 via-blue-200 to-blue-400 min-h-screen py-10">
+
+  <div class="max-w-screen-2xl mx-auto px-6">
+    <!-- Header -->
+    <div class="text-center mb-6">
+      <h1 class="text-4xl font-bold text-blue-900">Browse Car Auctions</h1>
+      <p class="text-gray-700 mt-1">Explore available listings and find the right deal for you.</p>
+    </div>
+
+    <!-- Search -->
+    <div class="flex justify-center mb-8">
+      <div class="relative w-full max-w-2xl">
+        <input id="searchInput" type="text" placeholder="Search by car, showroom, or location..."
+          class="w-full px-5 py-3 pl-12 rounded-xl border border-gray-300 shadow focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none">
+          <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" stroke-width="2"
+               viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Car Grid -->
+    <div id="car-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8"></div>
+
+  </div>
+
+  <script>
+    // Cars come from the real backend (GET /cars -> approved listings in MySQL),
+    // so every "View Details" link carries a genuine database car id.
+    const urlParams = new URLSearchParams(window.location.search);
+    const showroom = urlParams.get("showroom"); // optional filter, e.g. ?showroom=Tata%20Motors
+
+    const container = document.getElementById("car-list");
+    const searchInput = document.getElementById("searchInput");
+    let cars = [];
+
+    const PLACEHOLDER_IMG =
+      "data:image/svg+xml;utf8," +
+      encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='400' height='240'><rect width='100%' height='100%' fill='#e5e7eb'/><text x='50%' y='50%' text-anchor='middle' fill='#6b7280' font-family='sans-serif' font-size='18'>No image</text></svg>");
+
+    // Seller-supplied text must never be inserted as HTML (stored-XSS risk).
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function showMessage(text) {
+      container.innerHTML = "";
+      container.appendChild(el("p", "col-span-full text-center text-gray-700", text));
+    }
+
+    function renderCars(carList) {
+      container.innerHTML = "";
+      if (carList.length === 0) {
+        showMessage("No cars match your search.");
+        return;
+      }
+
+      carList.forEach((car) => {
+        const card = el("div", "bg-white rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-300 overflow-hidden flex flex-col");
+
+        const img = el("img", "w-full h-48 object-cover");
+        img.src = (car.images || "").split(",")[0].trim() || PLACEHOLDER_IMG;
+        img.alt = `${car.brand} ${car.model}`;
+        img.onerror = () => { img.onerror = null; img.src = PLACEHOLDER_IMG; };
+        card.appendChild(img);
+
+        const body = el("div", "p-5 flex-1 flex flex-col justify-between");
+        const info = el("div");
+        info.appendChild(el("h2", "text-xl font-bold text-gray-800 mb-1", `${car.brand} ${car.model}`));
+        info.appendChild(el("p", "text-sm text-gray-600", `${car.showroom_name || "Showroom"} \u2022 ${car.location || "N/A"}`));
+        info.appendChild(el("p", "text-sm text-gray-600 mt-1", `Year: ${car.year}`));
+        info.appendChild(el("p", "text-sm text-gray-600", `Ends: ${new Date(car.auction_end).toLocaleString()}`));
+
+        const current = car.highest_bid != null ? Number(car.highest_bid) : Number(car.price);
+        const label = car.highest_bid != null ? "Current bid" : "Starting bid";
+        info.appendChild(el("p", "text-base font-semibold mt-2", `${label}: \u20B9${current.toLocaleString("en-IN")}`));
+        body.appendChild(info);
+
+        const link = el("a", "mt-4 w-full bg-blue-600 text-white py-2 text-center rounded-lg hover:bg-blue-700 transition", "View Details");
+        link.href = `car-details.html?id=${encodeURIComponent(car.id)}`; // the real database id
+        body.appendChild(link);
+
+        card.appendChild(body);
+        container.appendChild(card);
+      });
+    }
+
+    function filterCars() {
+      const query = searchInput.value.trim().toLowerCase();
+      const filtered = cars.filter((car) => {
+        const matchesShowroom = !showroom || (car.showroom_name || "").toLowerCase() === showroom.toLowerCase();
+        const haystack = `${car.brand} ${car.model} ${car.showroom_name || ""} ${car.location || ""}`.toLowerCase();
+        return matchesShowroom && haystack.includes(query);
+      });
+      renderCars(filtered);
+    }
+
+    async function loadCars() {
+      showMessage("Loading cars\u2026");
+      try {
+        const res = await fetch("/cars");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        cars = await res.json();
+        if (cars.length === 0) {
+          showMessage("No approved auctions yet. A seller must list a car and an admin must approve it.");
+          return;
+        }
+        filterCars();
+      } catch (err) {
+        console.error("Could not load cars:", err);
+        showMessage("Could not load cars. Please refresh the page.");
+      }
+    }
+
+    searchInput.addEventListener("input", filterCars);
+    loadCars();
+  </script>
+
+</body>
+</html>

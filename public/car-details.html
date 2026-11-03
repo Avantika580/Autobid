@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Car Details - AutoBid</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+</head>
+<body class="bg-blue-100 min-h-screen py-10 px-4">
+  <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-lg p-6">
+    <a href="browse.html" class="text-blue-600 hover:underline block mb-4">← Back to Browse</a>
+
+    <div class="grid md:grid-cols-2 gap-6 items-start">
+      <img id="car-image" src="" alt="Car" class="rounded-xl w-full h-64 object-cover shadow-md">
+      <div>
+        <h2 id="car-name" class="text-3xl font-bold text-blue-800 mb-2"></h2>
+        <p><strong>Showroom:</strong> <span id="car-bank"></span></p>
+        <p><strong>Location:</strong> <span id="car-location"></span></p>
+        <p><strong>Status:</strong> <span id="car-status" class="font-semibold"></span></p>
+        <p><strong>Base Price:</strong> ₹<span id="car-base-price"></span></p>
+        <p><strong>Starting Bid:</strong> ₹<span id="car-starting-bid"></span></p>
+        <p><strong>Auction Ends:</strong> <span id="car-end-date"></span></p>
+
+        <!-- Additional Car Details -->
+        <p><strong>Make & Model:</strong> <span id="car-make-model"></span></p>
+        <p><strong>Variant:</strong> <span id="car-variant"></span></p>
+        <p><strong>Year:</strong> <span id="car-year"></span></p>
+        <p><strong>Fuel:</strong> <span id="car-fuel"></span></p>
+        <p><strong>Transmission:</strong> <span id="car-transmission"></span></p>
+        <p><strong>KM Driven:</strong> <span id="car-km-driven"></span></p>
+        <p><strong>Registration No:</strong> <span id="car-regno"></span></p>
+        <p><strong>RC Status:</strong> <span id="car-rc-status"></span></p>
+        <p><strong>Insurance:</strong> <span id="car-insurance"></span></p>
+        <p><strong>PUC:</strong> <span id="car-puc"></span></p>
+        <p><strong>Service History:</strong> <span id="car-service-history"></span></p>
+        <p><strong>Accident History:</strong> <span id="car-accident-history"></span></p>
+        <p><strong>Ownership:</strong> <span id="car-ownership"></span></p>
+        <p><strong>Description:</strong> <span id="car-description"></span></p>
+
+        <!-- Updated Timer Section -->
+        <p class="mt-4 text-2xl font-semibold text-green-700 bg-green-100 py-2 px-4 rounded-lg inline-block">
+          ⏳ Ends in: <span id="countdown" class="text-3xl font-bold">15s left</span>
+        </p>
+
+        <div id="highest-bidder-badge" class="mt-2 bg-green-100 text-green-700 px-3 py-1 rounded-full inline-block text-sm font-semibold hidden">
+          You are the highest bidder!
+        </div>
+      </div>
+    </div>
+
+    <div id="page-error" role="alert" class="hidden mt-4 bg-red-100 border border-red-300 text-red-800 px-4 py-3 rounded-lg"></div>
+
+    <div class="mt-6">
+      <h3 class="text-xl font-semibold mb-2">Place a Bid</h3>
+      <div class="flex gap-2">
+        <input type="number" id="bid-amount" min="1" step="1" placeholder="Enter bid amount"
+          class="flex-1 border border-gray-300 rounded-md px-4 py-2 focus:outline-none focus:ring focus:border-blue-400">
+        <button id="bid-btn" onclick="submitBid()"
+          class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700">Submit Bid</button>
+      </div>
+      <p id="bid-error" role="alert" class="text-sm text-red-600 mt-2 hidden"></p>
+      <p class="text-sm text-gray-500 mt-2">Each bid must beat the current highest by at least ₹10,000</p>
+    </div>
+
+    <div class="mt-6">
+      <h3 class="text-xl font-semibold mb-2">Bid History</h3>
+      <table class="w-full table-auto border-collapse">
+        <thead>
+          <tr class="bg-gray-100">
+            <th class="text-left px-4 py-2 border">Username</th>
+            <th class="text-left px-4 py-2 border">Bid Amount</th>
+            <th class="text-left px-4 py-2 border">Time</th>
+          </tr>
+        </thead>
+        <tbody id="bid-history"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Winner Modal -->
+  <div id="winner-modal" class="hidden fixed inset-0 bg-black/60 flex justify-center items-center z-50">
+    <div class="bg-white p-8 rounded-xl shadow-xl text-center max-w-sm w-full">
+      <h2 class="text-3xl font-bold text-green-600 mb-4">🎉 Congratulations!</h2>
+      <p class="mb-4 text-gray-700">You won this auction. The seller will be in touch to complete the sale.</p>
+      <button onclick="document.getElementById('winner-modal').classList.add('hidden')"
+        class="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700">Close</button>
+    </div>
+  </div>
+
+  <!-- Lose Modal -->
+  <div id="lose-modal" class="hidden fixed inset-0 bg-black/60 flex justify-center items-center z-50">
+    <div class="bg-white p-8 rounded-xl shadow-xl text-center max-w-sm w-full">
+      <h2 class="text-3xl font-bold text-red-600 mb-4">Auction ended</h2>
+      <p class="mb-4 text-gray-700">This auction has ended and another bidder won it.</p>
+      <button onclick="document.getElementById('lose-modal').classList.add('hidden')"
+        class="bg-gray-600 text-white px-6 py-2 rounded hover:bg-gray-700">Close</button>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    // Real backend flow: every bid goes through POST /api/bid, which runs
+    // inside a MySQL transaction with row locking (see server.js). The UI
+    // only ever reflects what the server has actually committed — it does
+    // not compute or guess the next valid bid itself beyond a UI hint.
+    const params = new URLSearchParams(window.location.search);
+    const carId = parseInt(params.get("id"));
+    const socket = io();
+    let car = null;
+    let currentUsername = null;
+    let currentUserId = null;
+    let resultShown = false;
+    const displayedBidsSet = new Set();
+
+    async function loadSession() {
+      const res = await fetch("/session-info");
+      const session = await res.json();
+      currentUsername = session?.username || null;
+      currentUserId = session?.id ?? null;
+    }
+
+    async function loadCar() {
+      const fail = (msg) => {
+        const box = document.getElementById("page-error");
+        box.textContent = msg + " ";
+        const a = document.createElement("a");
+        a.href = "browse.html"; a.className = "underline"; a.textContent = "Back to all cars";
+        box.appendChild(a);
+        box.classList.remove("hidden");
+        document.getElementById("bid-btn").disabled = true;
+      };
+      let res;
+      try { res = await fetch(`/cars/${carId}`); } catch (_) { return fail("Could not reach the server."); }
+      if (res.status === 400 || res.status === 404) return fail("This car could not be found (it may not be approved yet, or the link is wrong).");
+      if (!res.ok) return fail(`Could not load this car (HTTP ${res.status}).`);
+      car = await res.json();
+      renderCar();
+      await loadBidHistory();
+      updateCountdown();
+      setInterval(updateCountdown, 1000);
+      if (car.status === "closed") showResult(car.winner_id);
+    }
+
+    function renderCar() {
+      const images = (car.images || "").split(",").filter(Boolean);
+      document.getElementById("car-image").src = images[0] || "";
+      document.getElementById("car-name").textContent = `${car.brand} ${car.model}`;
+      document.getElementById("car-bank").textContent = car.showroom_name;
+      document.getElementById("car-location").textContent = car.location;
+      document.getElementById("car-status").textContent = car.status;
+      document.getElementById("car-end-date").textContent = new Date(car.auction_end).toLocaleString();
+      document.getElementById("car-base-price").textContent = Number(car.price).toLocaleString();
+      document.getElementById("car-make-model").textContent = `${car.brand} ${car.model}`;
+      document.getElementById("car-year").textContent = car.year || "";
+      document.getElementById("car-description").textContent = car.description || "";
+      const x = car.extra_details || {};
+      const map = { "car-variant": "variant", "car-fuel": "fuel_type", "car-transmission": "transmission", "car-km-driven": "km_driven",
+                    "car-regno": "reg_no", "car-rc-status": "rc_status", "car-insurance": "insurance", "car-puc": "puc",
+                    "car-service-history": "service_history", "car-accident-history": "accident_history", "car-ownership": "ownership" };
+      for (const [id, key] of Object.entries(map)) {
+        const node = document.getElementById(id);
+        if (node) node.textContent = x[key] != null && x[key] !== "" ? (key === "km_driven" ? Number(x[key]).toLocaleString("en-IN") + " km" : x[key]) : "\u2014";
+      }
+      updateStartingBidDisplay();
+    }
+
+    function currentHighest() {
+      return car.highest_bid != null ? Number(car.highest_bid) : Number(car.price);
+    }
+
+    function updateStartingBidDisplay() {
+      const nextMin = currentHighest() + 10000;
+      document.getElementById("car-starting-bid").textContent = nextMin.toLocaleString();
+      document.getElementById("bid-amount").value = nextMin;
+    }
+
+    async function loadBidHistory() {
+      const res = await fetch(`/api/bids/${carId}`);
+      const bids = await res.json();
+      document.getElementById("bid-history").innerHTML = "";
+      displayedBidsSet.clear();
+      bids.forEach(displayBid);
+      if (bids.length) {
+        car.highest_bid = bids[0].amount;
+        updateStartingBidDisplay();
+        document.getElementById("highest-bidder-badge").classList.toggle("hidden", bids[0].username !== currentUsername);
+      }
+    }
+
+    function displayBid(bid) {
+      const uniqueKey = `${bid.username}_${bid.amount}_${bid.time}`;
+      if (displayedBidsSet.has(uniqueKey)) return;
+      displayedBidsSet.add(uniqueKey);
+
+      const tr = document.createElement("tr");
+      for (const text of [bid.username, "\u20B9" + Number(bid.amount).toLocaleString("en-IN"), new Date(bid.time).toLocaleTimeString()]) {
+        const td = document.createElement("td");
+        td.className = "px-4 py-2 border";
+        td.textContent = text; // text only: bid data is never parsed as HTML
+        tr.appendChild(td);
+      }
+      document.getElementById("bid-history").prepend(tr);
+    }
+
+    async function submitBid() {
+      const amount = Number(document.getElementById("bid-amount").value);
+      const errBox = document.getElementById("bid-error");
+      errBox.classList.add("hidden");
+      const showBidError = (msg) => { errBox.textContent = msg; errBox.classList.remove("hidden"); };
+      if (!Number.isInteger(amount) || amount <= 0) return showBidError("Enter a whole-number bid amount.");
+
+      const btn = document.getElementById("bid-btn");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/bid", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ carId, amount })
+        });
+        const data = await res.json();
+
+        if (res.status === 401) { window.location.href = "/login.html"; return; }
+        if (!res.ok) {
+          // Server rejected it, e.g. someone else's bid just beat ours to the
+          // lock. Refresh history so the UI reflects what was really committed.
+          showBidError(data.error || "Bid rejected.");
+          await loadBidHistory();
+          return;
+        }
+
+        // Server accepted and broadcast it; our own socket listener will
+        // also receive "bidUpdate" for this bid, so we don't add it twice.
+      } catch (err) {
+        console.error(err);
+        showBidError("Could not submit bid \u2014 check your connection.");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function updateCountdown() {
+      if (!car) return;
+      const secondsLeft = Math.max(0, Math.floor((new Date(car.auction_end) - new Date()) / 1000));
+      const ended = secondsLeft <= 0 || car.status !== "approved";
+      const d = Math.floor(secondsLeft / 86400), h = Math.floor((secondsLeft % 86400) / 3600), m = Math.floor((secondsLeft % 3600) / 60), sec = secondsLeft % 60;
+      document.getElementById("countdown").textContent = ended ? "Auction ended" : `${d ? d + "d " : ""}${h}h ${m}m ${sec}s`;
+      document.getElementById("bid-btn").disabled = ended;
+    }
+
+    function showWinnerCard() {
+      document.getElementById("winner-modal").classList.remove("hidden");
+      if (typeof confetti === "function") {
+        for (let i = 0; i < 3; i++) setTimeout(() => confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } }), i * 300);
+      }
+    }
+
+    // Called once the server says the auction is closed (page load or socket event).
+    function showResult(winnerId) {
+      if (resultShown || currentUserId == null) return;
+      if (car) car.status = "closed";
+      updateCountdown();
+      if (winnerId != null && Number(winnerId) === Number(currentUserId)) {
+        resultShown = true;
+        showWinnerCard();
+      } else if (document.getElementById("bid-history").textContent.includes(currentUsername)) {
+        resultShown = true; // I bid but didn't win
+        document.getElementById("lose-modal").classList.remove("hidden");
+      }
+    }
+
+    socket.emit("joinRoom", carId);
+    socket.on("bidUpdate", (data) => {
+      if (data.carId !== carId) return;
+      displayBid(data);
+      if (car) {
+        car.highest_bid = data.amount;
+        updateStartingBidDisplay();
+        const isMe = data.username === currentUsername;
+        document.getElementById("highest-bidder-badge").classList.toggle("hidden", !isMe);
+      }
+    });
+    socket.on("auctionClosed", (data) => { if (data.carId === carId) showResult(data.winnerId); });
+    socket.on("connect", () => { socket.emit("joinRoom", carId); if (car) loadBidHistory(); }); // re-sync after a reconnect
+
+    (async () => {
+      await loadSession();
+      await loadCar();
+    })();
+  </script>
+</body>
+</html>
