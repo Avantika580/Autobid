@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-password
+          MYSQL_DATABASE: autobid_test
+          MYSQL_USER: autobid_ci
+          MYSQL_PASSWORD: ci-db-password
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+      rabbitmq:
+        image: rabbitmq:3-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: autobid_ci
+          RABBITMQ_DEFAULT_PASS: ci-broker-password
+        ports:
+          - 5672/tcp
+        options: >-
+          --health-cmd="rabbitmq-diagnostics -q ping"
+          --health-interval=10s --health-timeout=10s --health-retries=12
+    env:
+      TEST_DB_NAME: autobid_test
+      DB_HOST: 127.0.0.1
+      DB_USER: autobid_ci
+      DB_PASSWORD: ci-db-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Grant migration test access to isolated scratch database
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          docker exec -i "$MYSQL_CONTAINER" mysql -uroot --password=ci-root-password <<'SQL'
+          GRANT ALL PRIVILEGES ON `autobid\_mig\_test`.* TO 'autobid_ci'@'%';
+          SQL
+      - name: Run real database and distributed tests (no skips allowed)
+        timeout-minutes: 5
+        env:
+          DB_PORT: ${{ job.services.mysql.ports[3306] }}
+          RABBITMQ_URL: amqp://autobid_ci:ci-broker-password@127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}
+        shell: bash
+        run: |
+          npm run test:integration | tee integration-results.txt
+          grep -Eq '^# skipped 0$' integration-results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-results
+          path: integration-results.txt
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        compose: [docker-compose.yml, docker-compose.distributed.yml]
+    env:
+      MYSQL_ROOT_PASSWORD: ci-root-password
+      DB_NAME: autobid
+      DB_USER: autobid_ci
+      DB_PASSWORD: ci-db-password
+      SESSION_SECRET: ci-only-session-secret-for-smoke-tests
+      RABBITMQ_PASSWORD: cibrokerpassword
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start stack
+        run: docker compose -f "${{ matrix.compose }}" up -d --build --wait --wait-timeout 240
+      - name: Verify HTTP and database health
+        run: |
+          curl -fsS --max-time 10 http://localhost:3017/healthz
+          curl -fsS --max-time 10 http://localhost:3017/ -o /dev/null
+      - name: Collect diagnostics
+        if: failure()
+        run: |
+          docker compose -f "${{ matrix.compose }}" ps -a
+          docker compose -f "${{ matrix.compose }}" logs --no-color
+      - name: Clean up
+        if: always()
+        run: docker compose -f "${{ matrix.compose }}" down -v

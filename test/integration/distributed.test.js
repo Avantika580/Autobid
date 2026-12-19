@@ -165,12 +165,26 @@ test("login rate limiting is shared: attempts on different servers add up", { sk
 test("replicas starting together apply migrations exactly once (no errors, no duplicates)", { skip }, async () => {
   const name = "autobid_mig_test";
   const root = await mysql.createConnection({ host: dbOpts().host, port: dbOpts().port, user: dbOpts().user, password: dbOpts().password });
-  await root.query(`DROP DATABASE IF EXISTS ${name}`); await root.query(`CREATE DATABASE ${name}`);
-  const pools = [1, 2, 3, 4].map(() => mysql.createPool({ ...dbOpts(), database: name, connectionLimit: 3 }));
+  const pools = [];
+  let created = false;
   try {
-    const ran = await Promise.all(pools.map((p) => migrate(p, { log() {} })));
+    await root.query(`DROP DATABASE IF EXISTS ${name}`);
+    await root.query(`CREATE DATABASE ${name}`);
+    created = true;
+    for (let i = 0; i < 4; i++) pools.push(mysql.createPool({ ...dbOpts(), database: name, connectionLimit: 3 }));
+    const results = await Promise.allSettled(pools.map((p) => migrate(p, { log() {} })));
+    for (const result of results) if (result.status === "rejected") throw result.reason;
+    const ran = results.map((result) => result.value);
     assert.equal(ran.flat().length, 5, "000 + 001..004 applied once in total, across 4 concurrent runners");
     const [m] = await pools[0].query("SELECT name FROM schema_migrations");
     assert.equal(m.length, 5);
-  } finally { for (const p of pools) await p.end(); await root.query(`DROP DATABASE ${name}`); await root.end(); }
+  } finally {
+    try {
+      const closed = await Promise.allSettled(pools.map((p) => p.end()));
+      if (created) await root.query(`DROP DATABASE ${name}`);
+      for (const result of closed) if (result.status === "rejected") throw result.reason;
+    } finally {
+      await root.end();
+    }
+  }
 });

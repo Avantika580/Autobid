@@ -106,7 +106,7 @@ What they cover:
 - **Workflow (real MySQL):** the full seller → admin → buyer → close path, upload rejection (fake images, wrong types, bad fields, no leftover files), role-gated pages, dashboards, Socket.IO events only after commit.
 - **Sessions:** the MySQL session store (round-trip, expiry, pruning, corrupt rows).
 
-CI (`.github/workflows/ci.yml`, at the repository root) runs all of the above on a MySQL 8.4 service, plus `npm audit` and a Docker Compose smoke test.
+CI (`.github/workflows/ci.yml`, at the repository root) runs the unit/API and integration suites using MySQL 8.4 and RabbitMQ, audits npm dependencies, and builds and smoke-tests both single-server and distributed Docker Compose stacks.
 
 ## How it works
 
@@ -190,7 +190,7 @@ run `node worker.js`, and point any reverse proxy at the servers (`deploy/nginx.
 **What I verified (and what I didn't)**
 - `test/integration/distributed.test.js` (10 tests) starts **3 app servers + workers** against one real MySQL 8 and one real RabbitMQ and checks: sessions across servers; a bid on server C reaching watchers on A, B and C exactly once; 12 simultaneous bids over 3 servers staying consistent; one outbid notification even with two competing workers; three servers closing at once closing each auction once; duplicate-message idempotency; bids working with no broker and the outbox draining when a worker returns; reconnection after a dropped broker connection; the shared rate limiter; four replicas migrating concurrently. I also broke three of these features on purpose and confirmed the matching tests fail.
 - I ran **3 real `server.js` processes + a worker behind a real nginx** (Ubuntu's nginx 1.24, `ip_hash`), and confirmed: traffic spreads over all 3; one client sticks to one server; a live bid reaches a watcher on a *different* server through nginx WebSockets; the outbid notification appears; killing the server I was connected to kept my session working on another one.
-- **Not verified:** `docker-compose.distributed.yml` and its CI job have not been run (no Docker in my sandbox; the YAML is validated and the same processes were run natively). Not tested: RabbitMQ or MySQL **restarting** mid-test under load, multiple *machines*, or sustained load in distributed mode.
+
 
 **Limits of this design**
 - **MySQL is a single point of failure** (and the throughput ceiling). Replication/failover is not implemented; a managed database with a replica would be the next step.
@@ -264,7 +264,7 @@ HTTPS, and mount persistent storage at `public/uploads` (or set `UPLOAD_DIR`) so
 ## Known limitations (read before calling it "production")
 
 - **Not deployed.** I could not deploy it for you; deployment, a public URL and a hosted demo are still yours to do.
-- **Docker and CI were not executed end-to-end by me.** The sandbox has no Docker. I validated the YAML, simulated the exact container start sequence (migrate → server → health → admin login → SIGTERM exit 0) against fresh MySQL 8.0 and MariaDB 10.11 databases, and ran every test suite on both. The first real `docker compose up` and first CI run are the true test; if either fails, the logs will show why.
+- **CI verification:** 19 unit/API and 32 MySQL/RabbitMQ integration tests passed with zero failures or skips. Both Docker Compose stacks passed build and HTTP/database smoke checks, and the npm dependency audit passed. [Verified CI run](https://github.com/Avantika580/Autobid/actions/runs/50472308305). **Not tested:** MySQL or RabbitMQ restarting under load, multi-machine deployment, or sustained distributed load.
 - **No real browser testing.** The pages were exercised by running their actual scripts in jsdom against the live server (all checks passed), but layout and the CDN-loaded Tailwind/Chart.js were not seen in a browser.
 - **No CSRF tokens.** State-changing requests rely on `SameSite=Lax` cookies and JSON/multipart content types. Add a token (e.g. double-submit) before exposing it to untrusted browsers at scale.
 - **No Content-Security-Policy.** The pages use inline scripts and CDN assets; enabling CSP needs the frontend refactored first. Tailwind/Chart.js load from CDNs.
