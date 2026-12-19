@@ -264,7 +264,7 @@ HTTPS, and mount persistent storage at `public/uploads` (or set `UPLOAD_DIR`) so
 ## Known limitations (read before calling it "production")
 
 - **Not deployed.** I could not deploy it for you; deployment, a public URL and a hosted demo are still yours to do.
-- **Docker and CI were not executed end-to-end by me.** The sandbox has no Docker. I validated the YAML, simulated the exact container start sequence (migrate → server → health → admin login → SIGTERM exit 0) against fresh MySQL 8.0 and MariaDB 10.11 databases, and ran every test suite on both. The first real `docker compose up` and first CI run are the true test; if either fails, the logs will show why.
+- **CI verification:** 19 unit/API and 32 MySQL/RabbitMQ integration tests passed with zero failures or skips. Both Docker Compose stacks passed build and HTTP/database smoke checks, and the npm dependency audit passed. [Verified CI run](https://github.com/Avantika580/Autobid/actions/runs/50472308305). **Not tested:** MySQL or RabbitMQ restarting under load, multi-machine deployment, or sustained distributed load.
 - **No real browser testing.** The pages were exercised by running their actual scripts in jsdom against the live server (all checks passed), but layout and the CDN-loaded Tailwind/Chart.js were not seen in a browser.
 - **No CSRF tokens.** State-changing requests rely on `SameSite=Lax` cookies and JSON/multipart content types. Add a token (e.g. double-submit) before exposing it to untrusted browsers at scale.
 - **No Content-Security-Policy.** The pages use inline scripts and CDN assets; enabling CSP needs the frontend refactored first. Tailwind/Chart.js load from CDNs.
