@@ -26,7 +26,7 @@ jobs:
 
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     services:
       mysql:
         image: mysql:8.4
@@ -62,7 +62,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Grant migration test access to isolated scratch database
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          docker exec -i "$MYSQL_CONTAINER" mysql -uroot --password=ci-root-password <<'SQL'
+          GRANT ALL PRIVILEGES ON `autobid\_mig\_test`.* TO 'autobid_ci'@'%';
+          SQL
       - name: Run real database and distributed tests (no skips allowed)
+        timeout-minutes: 5
         env:
           DB_PORT: ${{ job.services.mysql.ports[3306] }}
           RABBITMQ_URL: amqp://autobid_ci:ci-broker-password@127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}
