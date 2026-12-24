@@ -12,7 +12,10 @@
     "test:integration": "node --test --test-concurrency=1 \"test/integration/*.test.js\"",
     "create-admin": "node scripts/create-admin.js",
     "benchmark": "node scripts/explain-benchmark.js",
-    "seed:demo": "node scripts/seed-demo.js"
+    "seed:demo": "node scripts/seed-demo.js",
+    "build": "tsc && vite build",
+    "prestart": "npm run build",
+    "pretest": "npm run build"
   },
   "license": "ISC",
   "dependencies": {
@@ -28,6 +31,15 @@
     "socket.io": "^4.8.1"
   },
   "devDependencies": {
-    "socket.io-client": "^4.8.4"
+    "@fontsource-variable/inter": "^5.3.2",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "lucide-react": "^0.468.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "socket.io-client": "^4.8.4",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
   }
 }

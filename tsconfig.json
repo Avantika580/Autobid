@@ -1,0 +1,1 @@
+{"include":["ui"],"compilerOptions":{"noEmit":true,"target":"ES2022","module":"ESNext","moduleResolution":"Bundler","strict":true,"jsx":"react-jsx","skipLibCheck":true}}

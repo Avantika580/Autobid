@@ -7,3 +7,5 @@ public/uploads/*
 test
 npm-debug.log
 *.md
+
+public/ui/

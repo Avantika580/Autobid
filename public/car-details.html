@@ -4,11 +4,16 @@
   <meta charset="UTF-8" />
   <title>Car Details - AutoBid</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <script src="https://cdn.tailwindcss.com"></script>
+
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+  <link rel="stylesheet" href="/ui/style.css">
+  <script type="module" src="/ui/app.js"></script>
 </head>
-<body class="bg-blue-100 min-h-screen py-10 px-4">
-  <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-lg p-6">
+<body>
+<div id="site-nav"></div>
+<div id="content" tabindex="-1"></div>
+
+  <div class="w-full max-w-4xl mx-auto my-8 bg-white rounded-2xl shadow-lg p-6">
     <a href="browse.html" class="text-blue-600 hover:underline block mb-4">← Back to Browse</a>
 
     <div class="grid md:grid-cols-2 gap-6 items-start">
@@ -288,5 +293,6 @@
       await loadCar();
     })();
   </script>
+<div id="site-footer"></div>
 </body>
 </html>

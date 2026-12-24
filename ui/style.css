@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root{--ink:#0b1426;--blue:#2563eb;--line:#dae2ee;--muted:#51617a;--paper:#f8fafc}
+body{font-family:'Inter Variable',sans-serif;background:var(--paper);color:var(--ink);min-height:100vh;display:flex;flex-direction:column}
+body>div:not([class]),body>main{width:100%}
+#site-footer{margin-top:auto}
+.ab-header,.ab-footer{background:var(--ink);color:white;font-size:14px;font-weight:550}
+.ab-header{position:relative;z-index:30}
+.ab-row,.ab-header nav,.ab-account,.ab-header button,.ab-brand,.ab-action,.ab-dropdown a{display:flex;align-items:center;gap:24px}
+.ab-row{max-width:1320px;padding:0 5%;margin:auto;min-height:76px;gap:48px}
+.ab-brand{font-weight:800;font-size:24px;letter-spacing:-1.1px;gap:0}
+.ab-brand span{color:#79aaff}
+.ab-brand i{height:22px;width:22px;transform:skew(-23deg);border-left:7px solid #397bff;border-right:7px solid #8bbaff;margin:0 14px 0 4px}
+.ab-header nav{flex:1;gap:32px}
+.ab-header a:not(.ab-brand,.ab-action),.ab-footer a:not(.ab-brand){color:#dae4f4}
+.ab-header nav a:hover,.ab-footer a:hover,.ab-header nav a[aria-current]{color:white;text-decoration:underline;text-underline-offset:6px}
+.ab-header .ab-toggle{display:none}
+.ab-header button,.ab-dropdown a,.ab-action{gap:10px;min-height:44px}
+.ab-account{margin-left:auto;position:relative}
+.ab-action{background:var(--blue);padding:0 19px;font-weight:650;color:white;border-radius:9px;justify-content:center}
+.ab-action:hover{background:#194fc7}
+.ab-action:disabled{opacity:.65}
+.ab-initial{display:grid;place-items:center;background:#244277;width:32px;height:32px;border-radius:50%}
+.ab-name{overflow:hidden;text-overflow:ellipsis;max-width:132px}
+.ab-dropdown{position:absolute;top:calc(100% + 8px);right:0;background:#15243d;padding:10px 18px;min-width:195px;border-radius:12px}
+.ab-skip{position:absolute;left:-999px}
+.ab-skip:focus{left:10px;background:var(--ink);padding:12px;z-index:1}
+:focus-visible{outline:3px solid #508bff;outline-offset:3px}
+.ab-footer .ab-row{gap:24px;flex-wrap:wrap;padding-block:20px}
+.ab-footer .ab-brand{margin-right:auto;font-size:20px}
+.ab-access,#access{flex:1;display:grid;place-items:center;width:100%}
+.ab-access{padding:48px 18px;background:radial-gradient(ellipse at top,#e0ebff,transparent 72%)}
+.ab-access section,.ab-guide article{background:white;border:1px solid var(--line);border-radius:18px;padding:clamp(22px,4vw,42px);box-shadow:0 12px 40px #14254708}
+.ab-access section{width:min(100%,460px)}
+.ab-access h1,.ab-guide h1{font-size:clamp(26px,4vw,32px);font-weight:750;letter-spacing:-1px}
+.ab-access p,.ab-guide p{color:var(--muted);margin-top:8px;line-height:1.65}
+.ab-access a{color:#194fc7;font-weight:600}
+.ab-access label{font-size:14px;font-weight:600;display:block;margin-top:22px}
+.ab-access input,.ab-access select{display:block;background:white;width:100%;border:1px solid #b7c5d8;padding:12px;border-radius:8px;margin-top:6px;font-size:16px;font-weight:400}
+.ab-access small{display:block;font-size:13px;font-weight:400;color:var(--muted);margin-top:5px}
+.ab-password{position:relative}
+.ab-password input{padding-right:48px}
+.ab-password button{position:absolute;top:0;right:0;height:100%;width:46px;display:grid;place-items:center}
+.ab-access .ab-action{width:100%;margin-top:28px;height:50px}
+.ab-access [role]{padding:12px;background:#eff6ff;font-size:14px;border-radius:8px}
+.ab-access [role=alert]{background:#fff1f2;color:#9f1239}
+.ab-guide{max-width:940px;padding:64px 5%;margin:auto}
+.ab-guide article{margin:24px 0}
+.ab-guide h2{font-weight:700;font-size:21px}
+.ab-guide .ab-action{width:fit-content}
+@media(max-width:900px){
+.ab-header .ab-toggle{display:grid;place-items:center;width:44px;margin-left:auto}
+.ab-row{min-height:64px;gap:12px}
+.ab-header nav{display:none;position:absolute;top:100%;left:0;right:0;padding:12px 5% 24px;background:var(--ink);max-height:calc(100dvh - 64px);overflow:auto}
+.ab-header nav[data-open=true],.ab-account{display:flex;flex-direction:column;align-items:stretch;margin:0;gap:4px}
+.ab-header nav>a,.ab-account>a{display:flex;align-items:center;min-height:46px}
+.ab-dropdown{position:static}
+.ab-footer .ab-row{gap:16px;font-size:13px}
+.ab-footer .ab-brand{width:100%}
+}
+#access{align-items:stretch}
