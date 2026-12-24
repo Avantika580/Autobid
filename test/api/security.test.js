@@ -24,6 +24,7 @@ function build(overrides = {}) {
       return u ? [u] : [];
     }
     if (/FROM cars WHERE id = \? FOR UPDATE/.test(sql)) return [car];
+    if (/SELECT status, seller_id FROM cars WHERE id/.test(sql)) return p[0] === car.id ? [car] : [];
     if (/MAX\(amount\)/.test(sql)) return [{ highest: overrides.highest ?? null }];
     if (/^\s*(INSERT|UPDATE)/i.test(sql)) { writes.push(sql.trim().split(/\s+/)[0] + " " + sql.trim().split(/\s+/)[1]); return { affectedRows: 1, insertId: 99 }; }
     return [];
@@ -147,4 +148,21 @@ test("login failure never reveals whether the user exists", async (t) => {
   };
   assert.equal(await bad("bob", "wrong-password"), "/login.html?error=1");
   assert.equal(await bad("nobody", "whatever1"), "/login.html?error=1");
+});
+
+test("pending bid history is visible only to owner and admin; unknown listings return 404", async (t) => {
+  const s = await start(build({ car: { status: "pending", is_live: 0 } }).pool);
+  t.after(s.close);
+  const history = (cookie, id = 10) => fetch(s.base + "/api/bids/" + id, { headers: cookie ? { Cookie: cookie } : {} });
+  assert.equal((await history()).status, 404);
+  assert.equal((await history(await login(s.base, creds("buyer")))).status, 404);
+  assert.equal((await history(await login(s.base, creds("seller")))).status, 200);
+  assert.equal((await history(await login(s.base, creds("admin")))).status, 200);
+  assert.equal((await history(undefined, 999)).status, 404);
+});
+
+test("approved bid history remains visible without authentication", async (t) => {
+  const s = await start(build().pool);
+  t.after(s.close);
+  assert.equal((await fetch(s.base + "/api/bids/10")).status, 200);
 });

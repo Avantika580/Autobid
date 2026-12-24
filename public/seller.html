@@ -248,7 +248,7 @@
           const statusCell = el("td", "py-3 px-4"); statusCell.appendChild(status);
           if (c.status === "closed") statusCell.appendChild(el("div", "text-xs text-gray-600 mt-1", c.winner ? "Won by " + c.winner : "No bids \u2014 unsold"));
           tr.append(carCell, el("td", "py-3 px-4", inr(c.price)), el("td", "py-3 px-4", c.highest_bid != null ? inr(c.highest_bid) : "\u2014"),
-                    el("td", "py-3 px-4", String(c.bid_count)), el("td", "py-3 px-4", new Date(c.auction_end).toLocaleString()), statusCell);
+                    el("td", "py-3 px-4", String(c.bid_count)), el("td", "py-3 px-4", c.status === "pending" ? "Starts after approval" : c.status === "rejected" ? "Not scheduled" : new Date(c.auction_end).toLocaleString()), statusCell);
           body.appendChild(tr);
         }
       } catch (err) {
