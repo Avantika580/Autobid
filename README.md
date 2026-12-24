@@ -173,3 +173,11 @@ deploy/                Nginx configuration
 - **Event delivery:** At-least-once delivery with idempotent consumers; real-time broadcasting is best-effort. Notifications are in-app only; email/SMS and payments are future work. Sales are completed off-platform.
 - **Security hardening:** Add explicit CSRF tokens and a Content Security Policy before public production use. If an earlier version's publicly seeded admin password was ever used, rotate it.
 - **Deployment & validation:** No public deployment or full real-browser UI validation is documented. Sustained distributed load, service restarts under load and multi-machine failover remain untested. For an HTTPS deployment, configure secure cookies, trusted proxy settings and persistent upload storage.
+
+## Frontend development
+
+Install with `npm ci` on Node 22.12+ and run `npm run build` after editing the UI.
+`npm start` and `npm test` build the frontend automatically. The Docker build compiles assets in a separate stage.
+React and TypeScript in `ui/main.tsx` render navigation, account forms and the footer.
+Vite bundles the locally hosted font, icons and Tailwind styles into `public/ui/`.
+Existing marketplace pages still use their original Express routes and progressively adopt the shared components.

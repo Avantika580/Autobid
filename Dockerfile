@@ -1,9 +1,19 @@
+FROM node:22-alpine AS frontend
+WORKDIR /build
+COPY package*.json ./
+RUN npm ci
+COPY ui ./ui
+COPY public/*.html ./public/
+COPY tsconfig.json vite.config.mjs ./
+RUN npm run build
+
 FROM node:22-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY . .
+COPY --from=frontend /build/public/ui ./public/ui
 RUN mkdir -p public/uploads && chown -R node:node public/uploads
 USER node
 EXPOSE 3017

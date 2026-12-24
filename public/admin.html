@@ -4,23 +4,17 @@
   <meta charset="UTF-8" />
   <title>AutoBid Admin Dashboard</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-  <style>body { font-family: 'Roboto', sans-serif; }</style>
-</head>
-<body class="bg-gray-50 text-gray-800">
 
-  <header class="bg-blue-600 py-5 px-8 shadow-md">
-    <div class="max-w-7xl mx-auto flex justify-between items-center">
-      <h1 class="text-3xl font-bold text-white">AutoBid Admin Dashboard</h1>
-      <div class="flex items-center gap-4">
-        <span class="text-blue-100 text-sm" id="admin-name"></span>
-        <a href="/browse.html" class="text-white text-sm hover:underline">Browse</a>
-        <a href="/logout" class="bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-md">Logout</a>
-      </div>
-    </div>
-  </header>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/ui/style.css">
+  <script type="module" src="/ui/app.js"></script>
+</head>
+<body>
+<div id="site-nav"></div>
+<div id="content" tabindex="-1"></div>
+
+
+  <h1 class="text-2xl font-bold text-center pt-8">Admin dashboard</h1>
 
   <main class="max-w-7xl mx-auto px-4">
     <div id="page-error" role="alert" class="hidden mt-6 bg-red-100 border border-red-300 text-red-800 px-4 py-3 rounded-lg"></div>
@@ -229,9 +223,9 @@
       }
     }
 
-    fetch("/session-info").then((r) => r.json()).then((u) => { if (u && u.username) document.getElementById("admin-name").textContent = u.username; }).catch(() => {});
     refresh();
     setInterval(refresh, 30000); // pick up new listings without a manual reload
   </script>
+<div id="site-footer"></div>
 </body>
 </html>

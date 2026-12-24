@@ -5,11 +5,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Browse Car Auctions</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-gradient-to-br from-blue-100 via-blue-200 to-blue-400 min-h-screen py-10">
 
-  <div class="max-w-screen-2xl mx-auto px-6">
+  <link rel="stylesheet" href="/ui/style.css">
+  <script type="module" src="/ui/app.js"></script>
+</head>
+<body>
+<div id="site-nav"></div>
+<div id="content" tabindex="-1"></div>
+
+
+  <div class="w-full max-w-screen-2xl mx-auto px-6 py-10">
     <!-- Header -->
     <div class="text-center mb-6">
       <h1 class="text-4xl font-bold text-blue-900">Browse Car Auctions</h1>
@@ -131,5 +136,6 @@
     loadCars();
   </script>
 
+<div id="site-footer"></div>
 </body>
 </html>
