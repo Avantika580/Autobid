@@ -70,6 +70,9 @@ test("seller: valid listing is created as pending and appears in My Listings", {
   assert.equal((await new Client(app.base).req(`/cars/${carId}`)).status, 404);
   assert.equal((await alice.req(`/cars/${carId}`)).status, 404);
   assert.equal((await seller.req(`/cars/${carId}`)).status, 200);
+  assert.equal((await new Client(app.base).req(`/api/bids/${carId}`)).status, 404);
+  assert.equal((await alice.req(`/api/bids/${carId}`)).status, 404);
+  assert.equal((await seller.req(`/api/bids/${carId}`)).status, 200);
   assert.ok(!(await alice.req("/cars")).json.some((c) => c.id === carId));
 });
 
@@ -96,9 +99,14 @@ test("admin: sees the pending car with seller and details, and non-admins cannot
 });
 
 test("admin approves: car goes live and is public with parsed extra details", { skip }, async () => {
+  // Simulate a listing that has waited more than three days for moderation.
+  await pool.query("UPDATE cars SET auction_end = ? WHERE id = ?", [new Date(Date.now() - 86400000), carId]);
+  const approvalTime = Date.now();
   assert.equal((await admin.req("/admin/approve-car", { method: "POST", json: { carId } })).status, 200);
   const pub = (await new Client(app.base).req("/cars")).json.find((c) => c.id === carId);
   assert.equal(pub.status, "approved");
+  const duration = new Date(pub.auction_end).getTime() - approvalTime;
+  assert.ok(Math.abs(duration - 3 * 86400000) < 5000, "approval grants a fresh three-day bidding window");
   assert.equal(typeof pub.extra_details, "object"); // not a raw JSON string
   assert.equal(pub.extra_details.inspection, 8);
   // cannot approve twice / re-open

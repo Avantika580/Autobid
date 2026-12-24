@@ -8,12 +8,13 @@ const car = (o = {}) => ({ price: 100000, status: "approved", is_live: 1, auctio
 
 test("parseId accepts positive integers only", () => {
   assert.equal(parseId("5"), 5);
-  for (const bad of [0, -1, "abc", 1.5, null, undefined, "1; DROP TABLE cars"]) assert.equal(parseId(bad), null);
+  for (const bad of [0, -1, "abc", 1.5, null, undefined, true, [5], "0x5", "1e3", 2147483648, "1; DROP TABLE cars"]) assert.equal(parseId(bad), null);
 });
 
 test("parseAmount rejects non-integers, negatives, NaN and absurd values", () => {
   assert.equal(parseAmount("110000"), 110000);
-  for (const bad of [0, -5, "x", NaN, Infinity, 1.5, 1e12, null]) assert.equal(parseAmount(bad), null);
+  assert.equal(parseAmount(9999999999), 9999999999);
+  for (const bad of [0, -5, "x", NaN, Infinity, 1.5, 1e12, null, true, [110000], "0x100", "1e4", 10000000000]) assert.equal(parseAmount(bad), null);
 });
 
 test("first bid must reach starting price + increment", () => {

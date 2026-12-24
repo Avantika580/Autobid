@@ -215,7 +215,7 @@
         if (c.highest_bid != null) bidCell.appendChild(el("div", "text-xs text-gray-500", c.status === "closed" ? "final" : "so far"));
         tr.append(name, el("td", "px-6 py-4", c.showroom_name), el("td", "px-6 py-4", c.seller), el("td", "px-6 py-4", inr(c.price)),
                   bidCell,
-                  el("td", "px-6 py-4", new Date(c.auction_end).toLocaleString()), status);
+                  el("td", "px-6 py-4", c.status === "pending" ? "Starts after approval" : c.status === "rejected" ? "Not scheduled" : new Date(c.auction_end).toLocaleString()), status);
         body.appendChild(tr);
       }
     }

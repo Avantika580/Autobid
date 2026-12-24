@@ -263,19 +263,19 @@ function createApp({ pool, config, sessionStore, bus, rateLimitStore }) {
   });
 
   // ---- Admin moderation ---------------------------------------------------
-  async function moderate(req, res, next, sql) {
+  async function moderate(req, res, next, sql, params = []) {
     try {
       const carId = parseId(req.body.carId);
       if (!carId) return res.status(400).json({ error: "Invalid carId" });
-      const [result] = await pool.query(sql, [carId]);
+      const [result] = await pool.query(sql, [...params, carId]);
       if (!result.affectedRows) return res.status(404).json({ error: "No pending car with that id" });
       res.sendStatus(200);
     } catch (err) { next(err); }
   }
   app.post("/admin/approve-car", requireRole("admin"), (req, res, next) =>
-    moderate(req, res, next, "UPDATE cars SET status = 'approved', is_live = TRUE WHERE id = ? AND status = 'pending'"));
+    moderate(req, res, next, "UPDATE cars SET status = 'approved', is_live = TRUE, auction_end = ? WHERE id = ? AND status = 'pending'", [new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)]));
   app.post("/admin/reject-car", requireRole("admin"), (req, res, next) =>
-    moderate(req, res, next, "UPDATE cars SET status = 'rejected' WHERE id = ? AND status = 'pending'"));
+    moderate(req, res, next, "UPDATE cars SET status = 'rejected', is_live = FALSE WHERE id = ? AND status = 'pending'"));
 
   const CAR_STATUSES = ["pending", "approved", "rejected", "closed"];
   app.get("/admin/cars", requireRole("admin"), async (req, res, next) => {
@@ -354,6 +354,13 @@ function createApp({ pool, config, sessionStore, bus, rateLimitStore }) {
     try {
       const carId = parseId(req.params.carId);
       if (!carId) return res.status(400).json({ error: "Invalid id" });
+      const [cars] = await pool.query("SELECT status, seller_id FROM cars WHERE id = ?", [carId]);
+      const car = cars[0];
+      const u = req.session.user;
+      if (!car || (!["approved", "closed"].includes(car.status) &&
+          !(u && (u.role === "admin" || Number(u.id) === Number(car.seller_id))))) {
+        return res.sendStatus(404);
+      }
       const [bids] = await pool.query(
         "SELECT username, amount, time FROM bids WHERE car_id = ? ORDER BY amount DESC, id DESC", [carId]);
       res.json(bids);
